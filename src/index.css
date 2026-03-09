@@ -1,0 +1,284 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+@layer base {
+  :root {
+    /* Healthcare Professional Theme - Navy & Teal */
+    --background: 210 25% 98%;
+    --foreground: 215 25% 15%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 215 25% 15%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 215 25% 15%;
+
+    --primary: 200 85% 35%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 210 20% 95%;
+    --secondary-foreground: 215 25% 20%;
+
+    --muted: 210 15% 92%;
+    --muted-foreground: 215 15% 45%;
+
+    --accent: 170 65% 40%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 210 20% 88%;
+    --input: 210 20% 88%;
+    --ring: 200 85% 35%;
+
+    --radius: 0.75rem;
+
+    /* Diagnostic Severity Colors */
+    --severity-none: 160 70% 42%;
+    --severity-mild: 85 55% 48%;
+    --severity-moderate: 42 95% 50%;
+    --severity-severe: 25 95% 52%;
+    --severity-complete: 0 72% 51%;
+
+    /* Chart Colors */
+    --chart-strength: 200 85% 45%;
+    --chart-obesity: 170 65% 45%;
+    --chart-cardiac: 350 75% 55%;
+    --chart-muscle: 265 65% 55%;
+    --chart-mobility: 42 85% 55%;
+
+    /* Gradients */
+    --gradient-primary: linear-gradient(135deg, hsl(200 85% 35%) 0%, hsl(200 85% 45%) 100%);
+    --gradient-accent: linear-gradient(135deg, hsl(170 65% 40%) 0%, hsl(170 65% 50%) 100%);
+    --gradient-header: linear-gradient(135deg, hsl(215 35% 18%) 0%, hsl(200 85% 30%) 100%);
+    --gradient-card: linear-gradient(180deg, hsl(0 0% 100%) 0%, hsl(210 25% 98%) 100%);
+    --gradient-severity-good: linear-gradient(135deg, hsl(160 70% 42%) 0%, hsl(160 70% 52%) 100%);
+    --gradient-severity-warning: linear-gradient(135deg, hsl(42 95% 50%) 0%, hsl(42 95% 60%) 100%);
+    --gradient-severity-danger: linear-gradient(135deg, hsl(0 72% 51%) 0%, hsl(0 72% 61%) 100%);
+
+    /* Shadows */
+    --shadow-sm: 0 1px 2px 0 hsl(215 25% 15% / 0.03);
+    --shadow-md: 0 4px 12px -2px hsl(215 25% 15% / 0.08);
+    --shadow-lg: 0 12px 32px -4px hsl(215 25% 15% / 0.12);
+    --shadow-glow: 0 0 30px hsl(200 85% 35% / 0.15);
+
+    /* Typography */
+    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+
+    /* Sidebar */
+    --sidebar-background: 215 35% 18%;
+    --sidebar-foreground: 210 25% 92%;
+    --sidebar-primary: 200 85% 55%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 215 30% 25%;
+    --sidebar-accent-foreground: 210 25% 92%;
+    --sidebar-border: 215 30% 25%;
+    --sidebar-ring: 200 85% 55%;
+  }
+
+  .dark {
+    --background: 215 35% 10%;
+    --foreground: 210 25% 95%;
+
+    --card: 215 30% 14%;
+    --card-foreground: 210 25% 95%;
+
+    --popover: 215 30% 14%;
+    --popover-foreground: 210 25% 95%;
+
+    --primary: 200 85% 55%;
+    --primary-foreground: 215 35% 10%;
+
+    --secondary: 215 25% 20%;
+    --secondary-foreground: 210 25% 92%;
+
+    --muted: 215 25% 18%;
+    --muted-foreground: 215 15% 55%;
+
+    --accent: 170 65% 50%;
+    --accent-foreground: 215 35% 10%;
+
+    --destructive: 0 72% 55%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 215 25% 20%;
+    --input: 215 25% 20%;
+    --ring: 200 85% 55%;
+
+    --gradient-header: linear-gradient(135deg, hsl(215 35% 8%) 0%, hsl(200 85% 25%) 100%);
+    --gradient-card: linear-gradient(180deg, hsl(215 30% 14%) 0%, hsl(215 30% 12%) 100%);
+
+    --sidebar-background: 215 35% 8%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-semibold tracking-tight;
+  }
+}
+
+@layer components {
+  .glass-card {
+    @apply bg-card/80 backdrop-blur-md border border-border/50;
+    box-shadow: var(--shadow-md);
+  }
+
+  .gradient-header {
+    background: var(--gradient-header);
+  }
+
+  .gradient-primary {
+    background: var(--gradient-primary);
+  }
+
+  .gradient-accent {
+    background: var(--gradient-accent);
+  }
+
+  .text-gradient {
+    @apply bg-clip-text text-transparent;
+    background: var(--gradient-primary);
+  }
+
+  /* Severity Badge Styles */
+  .severity-none {
+    @apply bg-[hsl(var(--severity-none))] text-white;
+  }
+
+  .severity-mild {
+    @apply bg-[hsl(var(--severity-mild))] text-white;
+  }
+
+  .severity-moderate {
+    @apply bg-[hsl(var(--severity-moderate))] text-foreground;
+  }
+
+  .severity-severe {
+    @apply bg-[hsl(var(--severity-severe))] text-white;
+  }
+
+  .severity-complete {
+    @apply bg-[hsl(var(--severity-complete))] text-white;
+  }
+
+  /* Animations */
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes slide-up {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes scale-in {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  @keyframes pulse-glow {
+    0%, 100% { box-shadow: 0 0 20px hsl(200 85% 35% / 0.2); }
+    50% { box-shadow: 0 0 40px hsl(200 85% 35% / 0.4); }
+  }
+
+  .animate-fade-in {
+    animation: fade-in 0.5s ease-out forwards;
+  }
+
+  .animate-slide-up {
+    animation: slide-up 0.6s ease-out forwards;
+  }
+
+  .animate-scale-in {
+    animation: scale-in 0.4s ease-out forwards;
+  }
+
+  .animate-pulse-glow {
+    animation: pulse-glow 2s ease-in-out infinite;
+  }
+
+  /* Staggered animation delays */
+  .delay-100 { animation-delay: 100ms; }
+  .delay-200 { animation-delay: 200ms; }
+  .delay-300 { animation-delay: 300ms; }
+  .delay-400 { animation-delay: 400ms; }
+  .delay-500 { animation-delay: 500ms; }
+}
+
+@layer utilities {
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+/* ── Print Styles for Professional Document ── */
+@media print {
+  body {
+    background: white !important;
+    color: black !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Hide everything except the report */
+  body > *:not(#exam-report):not([data-radix-portal]) {
+    display: none !important;
+  }
+
+  [data-radix-portal] > [role="dialog"] {
+    position: static !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: white !important;
+  }
+
+  [data-radix-portal] [data-state="open"] > div {
+    background: transparent !important;
+  }
+
+  /* Ensure borders print */
+  #exam-report * {
+    border-color: #333 !important;
+  }
+
+  #exam-report .text-muted-foreground {
+    color: #555 !important;
+  }
+
+  /* Page margins */
+  @page {
+    margin: 10mm 12mm;
+    size: A4;
+  }
+
+  /* Avoid page breaks inside sections */
+  #exam-report > div > div {
+    break-inside: avoid;
+  }
+}
