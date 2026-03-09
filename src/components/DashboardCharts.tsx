@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { StoredExam } from '@/lib/examStorage';
 import { calculateBMI, getBMIClassification } from '@/lib/excelExport';
-import { Scale, Dumbbell, Accessibility, Search, Users, ChevronRight, Eye } from 'lucide-react';
+import { Scale, Dumbbell, Accessibility, Search, Users, ChevronRight, Eye, Heart, UserCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ExamReportDialog } from '@/components/ExamReportDialog';
 
@@ -21,15 +21,7 @@ interface DashboardChartsProps {
   onExamTypeChange: (value: string) => void;
 }
 
-type BMICategory = 'Desnutrido' | 'Saudável' | 'Sobrepeso' | 'Obeso';
 type DeficiencyLevel = 'Nenhuma' | 'Leve' | 'Moderada' | 'Grave' | 'Completa';
-
-function getBMICategory(bmi: number): BMICategory {
-  if (bmi < 18.5) return 'Desnutrido';
-  if (bmi < 25) return 'Saudável';
-  if (bmi < 30) return 'Sobrepeso';
-  return 'Obeso';
-}
 
 function getDeficiencyLevel(percent: number): DeficiencyLevel {
   if (percent <= 4) return 'Nenhuma';
@@ -47,30 +39,27 @@ const LEVEL_STYLES: Record<DeficiencyLevel, string> = {
   'Completa': 'bg-gray-900 text-white',
 };
 
-const BMI_STYLES: Record<BMICategory, string> = {
-  'Desnutrido': 'bg-blue-100 text-blue-800',
-  'Saudável': 'bg-green-100 text-green-800',
-  'Sobrepeso': 'bg-yellow-100 text-yellow-800',
-  'Obeso': 'bg-red-100 text-red-800',
-};
-
 const DEFICIENCY_LEVELS: DeficiencyLevel[] = ['Nenhuma', 'Leve', 'Moderada', 'Grave', 'Completa'];
-const BMI_CATEGORIES: BMICategory[] = ['Desnutrido', 'Saudável', 'Sobrepeso', 'Obeso'];
+
+type DiagnosticMetric = 'strength' | 'obesity' | 'cardiac' | 'muscle' | 'mobility';
 
 function computeStats(exams: StoredExam[]) {
-  const bmi: Record<BMICategory, number> = { Desnutrido: 0, Saudável: 0, Sobrepeso: 0, Obeso: 0 };
-  const strength: Record<DeficiencyLevel, number> = { Nenhuma: 0, Leve: 0, Moderada: 0, Grave: 0, Completa: 0 };
-  const mobility: Record<DeficiencyLevel, number> = { Nenhuma: 0, Leve: 0, Moderada: 0, Grave: 0, Completa: 0 };
+  const metrics: Record<DiagnosticMetric, Record<DeficiencyLevel, number>> = {
+    strength: { Nenhuma: 0, Leve: 0, Moderada: 0, Grave: 0, Completa: 0 },
+    obesity: { Nenhuma: 0, Leve: 0, Moderada: 0, Grave: 0, Completa: 0 },
+    cardiac: { Nenhuma: 0, Leve: 0, Moderada: 0, Grave: 0, Completa: 0 },
+    muscle: { Nenhuma: 0, Leve: 0, Moderada: 0, Grave: 0, Completa: 0 },
+    mobility: { Nenhuma: 0, Leve: 0, Moderada: 0, Grave: 0, Completa: 0 },
+  };
 
   exams.forEach(exam => {
-    bmi[getBMICategory(calculateBMI(exam.patientData.weight, exam.patientData.height))]++;
-    const s = exam.healthIndex.diagnostics.find(d => d.id === 'strength');
-    if (s) strength[getDeficiencyLevel(s.deficiencyPercent)]++;
-    const m = exam.healthIndex.diagnostics.find(d => d.id === 'mobility');
-    if (m) mobility[getDeficiencyLevel(m.deficiencyPercent)]++;
+    (['strength', 'obesity', 'cardiac', 'muscle', 'mobility'] as DiagnosticMetric[]).forEach(id => {
+      const d = exam.healthIndex.diagnostics.find(d => d.id === id);
+      if (d) metrics[id][getDeficiencyLevel(d.deficiencyPercent)]++;
+    });
   });
 
-  return { bmi, strength, mobility, total: exams.length };
+  return { metrics, total: exams.length };
 }
 
 // Donut-style ring using CSS
@@ -164,13 +153,43 @@ function VulnerabilityPanel({
   );
 }
 
+const METRIC_LABELS: Record<DiagnosticMetric, string> = {
+  strength: 'Força',
+  obesity: 'Obesidade',
+  cardiac: 'Risco Card.',
+  muscle: 'Muscularidade',
+  mobility: 'Mobilidade',
+};
+
+const METRIC_ICONS: Record<DiagnosticMetric, React.ReactNode> = {
+  strength: <Dumbbell className="h-4 w-4 text-primary" />,
+  obesity: <Scale className="h-4 w-4 text-primary" />,
+  cardiac: <Heart className="h-4 w-4 text-primary" />,
+  muscle: <UserCheck className="h-4 w-4 text-primary" />,
+  mobility: <Accessibility className="h-4 w-4 text-primary" />,
+};
+
 function ExamRow({ exam, onView }: { exam: StoredExam; onView: (exam: StoredExam) => void }) {
-  const bmi = calculateBMI(exam.patientData.weight, exam.patientData.height);
-  const bmiCat = getBMICategory(bmi);
-  const strength = exam.healthIndex.diagnostics.find(d => d.id === 'strength');
-  const mobility = exam.healthIndex.diagnostics.find(d => d.id === 'mobility');
-  const strengthLevel = strength ? getDeficiencyLevel(strength.deficiencyPercent) : 'Nenhuma';
-  const mobilityLevel = mobility ? getDeficiencyLevel(mobility.deficiencyPercent) : 'Nenhuma';
+  const getDiagLevel = (id: string) => {
+    const d = exam.healthIndex.diagnostics.find(d => d.id === id);
+    return d ? { level: getDeficiencyLevel(d.deficiencyPercent), pct: d.deficiencyPercent } : null;
+  };
+
+  const strength = getDiagLevel('strength');
+  const obesity = getDiagLevel('obesity');
+  const cardiac = getDiagLevel('cardiac');
+  const muscle = getDiagLevel('muscle');
+  const mobility = getDiagLevel('mobility');
+
+  const renderCell = (data: { level: DeficiencyLevel; pct: number } | null) => (
+    <td className="p-2 text-center">
+      {data ? (
+        <span className={`inline-block px-1.5 py-0.5 rounded text-xs font-medium ${LEVEL_STYLES[data.level]}`}>
+          {data.pct.toFixed(0)}%
+        </span>
+      ) : '—'}
+    </td>
+  );
 
   return (
     <tr className="border-b last:border-0 hover:bg-muted/30">
@@ -181,22 +200,11 @@ function ExamRow({ exam, onView }: { exam: StoredExam; onView: (exam: StoredExam
       </td>
       <td className="p-2 text-xs font-medium">{exam.patientData.name}</td>
       <td className="p-2 text-xs text-muted-foreground">{exam.patientData.sector || '—'}</td>
-      <td className="p-2 text-xs text-muted-foreground">{exam.patientData.position || '—'}</td>
-      <td className="p-2 text-center">
-        <span className={`inline-block px-1.5 py-0.5 rounded text-xs font-medium ${BMI_STYLES[bmiCat]}`}>
-          {bmi} <span className="text-[10px]">({bmiCat})</span>
-        </span>
-      </td>
-      <td className="p-2 text-center">
-        <span className={`inline-block px-1.5 py-0.5 rounded text-xs font-medium ${LEVEL_STYLES[strengthLevel]}`}>
-          {strength?.deficiencyPercent?.toFixed(0)}% <span className="text-[10px]">({strengthLevel})</span>
-        </span>
-      </td>
-      <td className="p-2 text-center">
-        <span className={`inline-block px-1.5 py-0.5 rounded text-xs font-medium ${LEVEL_STYLES[mobilityLevel]}`}>
-          {mobility?.deficiencyPercent?.toFixed(0)}% <span className="text-[10px]">({mobilityLevel})</span>
-        </span>
-      </td>
+      {renderCell(strength)}
+      {renderCell(obesity)}
+      {renderCell(cardiac)}
+      {renderCell(muscle)}
+      {renderCell(mobility)}
       <td className="p-2 text-center">
         <span className="text-xs font-mono font-bold">{exam.healthIndex.physicalHealthIndex}%</span>
       </td>
@@ -205,7 +213,7 @@ function ExamRow({ exam, onView }: { exam: StoredExam; onView: (exam: StoredExam
 }
 
 type ActiveFilter = {
-  metric: 'bmi' | 'strength' | 'mobility';
+  metric: DiagnosticMetric;
   category: string;
 } | null;
 
@@ -251,7 +259,6 @@ export function DashboardCharts({
   const stats = useMemo(() => computeStats(filteredExams), [filteredExams]);
   const totalExams = filteredExams.length;
 
-  // Context label
   const contextLabel = useMemo(() => {
     const parts: string[] = [];
     if (selectedExamType && selectedExamType !== 'all') parts.push(selectedExamType);
@@ -260,7 +267,7 @@ export function DashboardCharts({
     return parts.length > 0 ? parts.join(' → ') : 'Todos os exames';
   }, [selectedExamType, selectedSector, selectedPosition]);
 
-  const handleCategoryClick = (metric: 'bmi' | 'strength' | 'mobility', category: string) => {
+  const handleCategoryClick = (metric: DiagnosticMetric, category: string) => {
     if (activeFilter?.metric === metric && activeFilter?.category === category) {
       setActiveFilter(null);
     } else {
@@ -268,25 +275,18 @@ export function DashboardCharts({
     }
   };
 
-  // Filter exams by active card filter
   const displayExams = useMemo(() => {
     let result = filteredExams;
     if (activeFilter) {
       result = result.filter(exam => {
-        if (activeFilter.metric === 'bmi') {
-          const bmi = calculateBMI(exam.patientData.weight, exam.patientData.height);
-          return getBMICategory(bmi) === activeFilter.category;
-        } else if (activeFilter.metric === 'strength') {
-          const s = exam.healthIndex.diagnostics.find(d => d.id === 'strength');
-          return s ? getDeficiencyLevel(s.deficiencyPercent) === activeFilter.category : false;
-        } else {
-          const m = exam.healthIndex.diagnostics.find(d => d.id === 'mobility');
-          return m ? getDeficiencyLevel(m.deficiencyPercent) === activeFilter.category : false;
-        }
+        const d = exam.healthIndex.diagnostics.find(d => d.id === activeFilter.metric);
+        return d ? getDeficiencyLevel(d.deficiencyPercent) === activeFilter.category : false;
       });
     }
     return [...result].sort((a, b) => a.healthIndex.physicalHealthIndex - b.healthIndex.physicalHealthIndex);
   }, [filteredExams, activeFilter]);
+
+  const allMetrics: DiagnosticMetric[] = ['strength', 'obesity', 'cardiac', 'muscle', 'mobility'];
 
   return (
     <div className="space-y-4">
@@ -350,7 +350,6 @@ export function DashboardCharts({
             </div>
           </div>
 
-          {/* Active context */}
           <div className="flex items-center gap-2 mt-3 pt-3 border-t">
             <Users className="h-4 w-4 text-muted-foreground" />
             <span className="text-sm text-muted-foreground">{contextLabel}</span>
@@ -362,44 +361,23 @@ export function DashboardCharts({
 
       {totalExams > 0 ? (
         <>
-          {/* Vulnerability Summary - 3 panels */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <VulnerabilityPanel
-              title="IMC"
-              icon={<Scale className="h-4 w-4 text-primary" />}
-              categories={BMI_CATEGORIES}
-              counts={stats.bmi}
-              total={stats.total}
-              styles={BMI_STYLES}
-              criticalCategories={['Obeso']}
-              criticalColor="hsl(0, 72%, 51%)"
-              activeCategory={activeFilter?.metric === 'bmi' ? activeFilter.category : null}
-              onCategoryClick={(cat) => handleCategoryClick('bmi', cat)}
-            />
-            <VulnerabilityPanel
-              title="Força"
-              icon={<Dumbbell className="h-4 w-4 text-primary" />}
-              categories={DEFICIENCY_LEVELS}
-              counts={stats.strength}
-              total={stats.total}
-              styles={LEVEL_STYLES}
-              criticalCategories={['Grave', 'Completa']}
-              criticalColor="hsl(0, 72%, 51%)"
-              activeCategory={activeFilter?.metric === 'strength' ? activeFilter.category : null}
-              onCategoryClick={(cat) => handleCategoryClick('strength', cat)}
-            />
-            <VulnerabilityPanel
-              title="Mobilidade"
-              icon={<Accessibility className="h-4 w-4 text-primary" />}
-              categories={DEFICIENCY_LEVELS}
-              counts={stats.mobility}
-              total={stats.total}
-              styles={LEVEL_STYLES}
-              criticalCategories={['Grave', 'Completa']}
-              criticalColor="hsl(0, 72%, 51%)"
-              activeCategory={activeFilter?.metric === 'mobility' ? activeFilter.category : null}
-              onCategoryClick={(cat) => handleCategoryClick('mobility', cat)}
-            />
+          {/* Vulnerability Summary - 5 panels */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+            {allMetrics.map(metric => (
+              <VulnerabilityPanel
+                key={metric}
+                title={METRIC_LABELS[metric]}
+                icon={METRIC_ICONS[metric]}
+                categories={DEFICIENCY_LEVELS}
+                counts={stats.metrics[metric]}
+                total={stats.total}
+                styles={LEVEL_STYLES}
+                criticalCategories={['Grave', 'Completa']}
+                criticalColor="hsl(0, 72%, 51%)"
+                activeCategory={activeFilter?.metric === metric ? activeFilter.category : null}
+                onCategoryClick={(cat) => handleCategoryClick(metric, cat)}
+              />
+            ))}
           </div>
 
           {/* Individual Results Table */}
@@ -410,7 +388,7 @@ export function DashboardCharts({
                 Examinados — Detalhamento Individual
                 {activeFilter && (
                   <Badge variant="outline" className="ml-2 cursor-pointer" onClick={() => setActiveFilter(null)}>
-                    {activeFilter.metric === 'bmi' ? 'IMC' : activeFilter.metric === 'strength' ? 'Força' : 'Mobilidade'}: {activeFilter.category} ✕
+                    {METRIC_LABELS[activeFilter.metric]}: {activeFilter.category} ✕
                   </Badge>
                 )}
               </CardTitle>
@@ -426,11 +404,12 @@ export function DashboardCharts({
                       <th className="p-2 w-10"></th>
                       <th className="text-left p-2 font-medium text-xs">Nome</th>
                       <th className="text-left p-2 font-medium text-xs">Setor</th>
-                      <th className="text-left p-2 font-medium text-xs">Cargo</th>
-                      <th className="text-center p-2 font-medium text-xs">IMC</th>
                       <th className="text-center p-2 font-medium text-xs">Força</th>
-                      <th className="text-center p-2 font-medium text-xs">Mobilidade</th>
-                      <th className="text-center p-2 font-medium text-xs">Índice</th>
+                      <th className="text-center p-2 font-medium text-xs">Obesid.</th>
+                      <th className="text-center p-2 font-medium text-xs">R.Card.</th>
+                      <th className="text-center p-2 font-medium text-xs">Musc.</th>
+                      <th className="text-center p-2 font-medium text-xs">Mobil.</th>
+                      <th className="text-center p-2 font-medium text-xs">ISF</th>
                     </tr>
                   </thead>
                   <tbody>

@@ -33,20 +33,20 @@ export interface PatientData {
   // Measurements
   cervicalCirc: number; // Cervical circumference (cm)
   abdominalCirc: number; // Abdominal circumference (cm)
-  waistCirc: number; // Waist circumference (cm)
-  hipCirc: number; // Hip circumference (cm)
-  wristCirc: number; // Wrist circumference (cm)
+  waistCirc: number; // Waist circumference (cm) - Cintura
+  hipCirc: number; // Hip circumference (cm) - Quadril
+  wristCirc: number; // Wrist circumference (cm) - Punho
   
   // Functional tests - 3 measurements each side
-  gripStrengthRight1: number; // kgf - Dinamometria D - 1ª medição
-  gripStrengthRight2: number; // kgf - Dinamometria D - 2ª medição
-  gripStrengthRight3: number; // kgf - Dinamometria D - 3ª medição
-  gripStrengthLeft1: number; // kgf - Dinamometria E - 1ª medição
-  gripStrengthLeft2: number; // kgf - Dinamometria E - 2ª medição
-  gripStrengthLeft3: number; // kgf - Dinamometria E - 3ª medição
-  kneeMalleolus: number; // cm - Distância Joelho-Maléolo (J/M) - referência máxima
-  sitAndReach: number; // cm - MOB AP - Déficit encontrado no teste sentar e alcançar
-  observations?: string; // Observações do examinador
+  gripStrengthRight1: number;
+  gripStrengthRight2: number;
+  gripStrengthRight3: number;
+  gripStrengthLeft1: number;
+  gripStrengthLeft2: number;
+  gripStrengthLeft3: number;
+  kneeMalleolus: number; // cm - Distância Joelho-Maléolo (J/M)
+  sitAndReach: number; // cm - MOB AP
+  observations?: string;
   
   // Heart Rate Monitoring (optional)
   restingHR?: number;
@@ -63,21 +63,18 @@ export interface DiagnosticResult {
   method: string;
   reference: string;
   
-  // Values
   idealValue: number;
   minValue?: number;
   maxValue?: number;
   foundValue: number;
   unit: string;
   
-  // Deficiency classification
   deficiencyPercent: number;
   qualification: 'NENHUMA' | 'LEVE' | 'MODERADA' | 'GRAVE' | 'COMPLETA';
   qualificationEn: 'NONE' | 'MILD' | 'MODERATE' | 'SEVERE' | 'COMPLETE';
   cifCode: string;
   cifLevel: 0 | 1 | 2 | 3 | 4;
   
-  // Recommendations
   needsReferral: boolean;
   referralType?: string[];
   targetValue?: number;
@@ -86,12 +83,12 @@ export interface DiagnosticResult {
 }
 
 export interface HealthIndex {
-  physicalDeficiencyScore: number;
-  physicalHealthIndex: number;
+  physicalDeficiencyScore: number; // IDF - Índice de Deficiência Física
+  physicalHealthIndex: number; // ISF - Índice de Saúde Física
   diagnostics: DiagnosticResult[];
   recommendations: string[];
   referrals: string[];
-  hrAnalysis?: import('@/lib/heartRateAnalysis').HRAnalysisResult;
+  hrAnalysis?: HRAnalysisResult;
 }
 
 // CIF Classification thresholds
@@ -113,9 +110,11 @@ function classifyDeficiency(percent: number): {
   }
 }
 
-// Reference tables based on ASHT protocol and CAMRY dynamometer - by gender and age
+// ============================================================
+// 1. GRIP STRENGTH (FORÇA DE PREENSÃO MANUAL)
+// ============================================================
+
 function getGripStrengthReference(gender: 'M' | 'F', age: number): { min: number; ideal: number } {
-  // CAMRY Dynamometer reference table by age and gender
   const referenceTable = {
     M: [
       { minAge: 18, maxAge: 19, min: 35.7, ideal: 55.5 },
@@ -148,39 +147,27 @@ function getGripStrengthReference(gender: 'M' | 'F', age: number): { min: number
   const table = referenceTable[gender];
   const ageRange = table.find(r => age >= r.minAge && age <= r.maxAge);
   
-  // If age is below 18, use 18-19 range; if above 69, use 65-69 range
   if (!ageRange) {
-    if (age < 18) {
-      return { min: table[0].min, ideal: table[0].ideal };
-    }
+    if (age < 18) return { min: table[0].min, ideal: table[0].ideal };
     return { min: table[table.length - 1].min, ideal: table[table.length - 1].ideal };
   }
   
   return { min: ageRange.min, ideal: ageRange.ideal };
 }
 
-// 1. GRIP STRENGTH DIAGNOSTIC
 function calculateGripStrength(data: PatientData): DiagnosticResult {
   const reference = getGripStrengthReference(data.gender, data.age);
   
-  // Get maximum value from each side (3 measurements each)
   const maxRight = Math.max(data.gripStrengthRight1, data.gripStrengthRight2, data.gripStrengthRight3);
   const maxLeft = Math.max(data.gripStrengthLeft1, data.gripStrengthLeft2, data.gripStrengthLeft3);
-  
-  // Calculate average of maximum values from both sides
   const foundValue = (maxRight + maxLeft) / 2;
   
-  // Calculate deficiency percentage
-  // If below minimum = 100% deficiency (COMPLETA)
-  // Formula: ((ideal - found) / (ideal - min)) * 100, capped at 100%
   let deficiencyPercent: number;
   if (foundValue >= reference.ideal) {
     deficiencyPercent = 0;
   } else if (foundValue <= reference.min) {
-    // Below minimum = 100% deficiency
     deficiencyPercent = 100;
   } else {
-    // Between min and ideal - proportional
     deficiencyPercent = ((reference.ideal - foundValue) / (reference.ideal - reference.min)) * 100;
   }
   
@@ -195,7 +182,7 @@ function calculateGripStrength(data: PatientData): DiagnosticResult {
     reference: 'Tabela do Dinamômetro CAMRY',
     idealValue: reference.ideal,
     minValue: reference.min,
-    foundValue: foundValue,
+    foundValue: Math.round(foundValue * 10) / 10,
     unit: 'kgf',
     deficiencyPercent: Math.round(deficiencyPercent * 10) / 10,
     qualification: classification.qualification,
@@ -209,22 +196,248 @@ function calculateGripStrength(data: PatientData): DiagnosticResult {
   };
 }
 
-// 2. MOBILITY DIAGNOSTIC
-// Uses knee-malleolus distance (J/M) as reference for maximum deficit
-// MOB AP is the actual deficit found
-// Formula: (MOB_AP / J_M) * 100 = deficiency %
-function calculateMobility(data: PatientData): DiagnosticResult {
-  // kneeMalleolus = J/M = maximum reference (e.g., 38 cm)
-  // sitAndReach = MOB AP = actual deficit found (e.g., 15 cm)
-  const maxDeficit = data.kneeMalleolus; // J/M - distance knee to malleolus
-  const deficit = data.sitAndReach; // MOB AP - actual deficit
+// ============================================================
+// 2. OBESITY (OBESIDADE) - Body Fat %
+// Penroe, Nelson & Fischer (1983) / Dotson & Davis (1991)
+// Reference: Pollock & Wilmore (1993)
+// ============================================================
+
+function getBodyFatReference(gender: 'M' | 'F', age: number): { ideal: number; max: number } {
+  const tables = {
+    F: [
+      { minAge: 18, maxAge: 25, ideal: 23, max: 43 },
+      { minAge: 26, maxAge: 35, ideal: 23, max: 43 },
+      { minAge: 36, maxAge: 45, ideal: 24, max: 44 },
+      { minAge: 46, maxAge: 55, ideal: 25, max: 45 },
+      { minAge: 56, maxAge: 65, ideal: 26, max: 46 },
+    ],
+    M: [
+      { minAge: 18, maxAge: 25, ideal: 14, max: 36 },
+      { minAge: 26, maxAge: 35, ideal: 15, max: 37 },
+      { minAge: 36, maxAge: 45, ideal: 17, max: 39 },
+      { minAge: 46, maxAge: 55, ideal: 18, max: 40 },
+      { minAge: 56, maxAge: 65, ideal: 20, max: 42 },
+    ],
+  };
+
+  const table = tables[gender];
+  const range = table.find(r => age >= r.minAge && age <= r.maxAge);
+  if (!range) {
+    if (age < 18) return { ideal: table[0].ideal, max: table[0].max };
+    return { ideal: table[table.length - 1].ideal, max: table[table.length - 1].max };
+  }
+  return { ideal: range.ideal, max: range.max };
+}
+
+function calculateBodyFatPercent(data: PatientData): number {
+  // Penroe / US Navy body fat formula using circumferences (measurements in inches)
+  const heightIn = (data.height * 100) / 2.54;
   
-  // Calculate deficiency: (deficit / maxDeficit) * 100
+  if (data.gender === 'F') {
+    const waistIn = data.waistCirc / 2.54;
+    const hipIn = data.hipCirc / 2.54;
+    const neckIn = data.cervicalCirc / 2.54;
+    return 163.205 * Math.log10(waistIn + hipIn - neckIn) - 97.684 * Math.log10(heightIn) - 78.387;
+  } else {
+    const abdomenIn = data.abdominalCirc / 2.54;
+    const neckIn = data.cervicalCirc / 2.54;
+    return 86.010 * Math.log10(abdomenIn - neckIn) - 70.041 * Math.log10(heightIn) + 36.76;
+  }
+}
+
+function calculateObesity(data: PatientData): DiagnosticResult {
+  const reference = getBodyFatReference(data.gender, data.age);
+  const bodyFat = calculateBodyFatPercent(data);
+  const foundValue = Math.round(bodyFat * 100) / 100;
+  
+  // Deficiency: if body fat > ideal, calculate how far into the unhealthy range
+  let deficiencyPercent: number;
+  if (foundValue <= reference.ideal) {
+    deficiencyPercent = 0; // Within or below ideal = no deficiency
+  } else if (foundValue >= reference.max) {
+    deficiencyPercent = 100;
+  } else {
+    deficiencyPercent = ((foundValue - reference.ideal) / (reference.max - reference.ideal)) * 100;
+  }
+  
+  deficiencyPercent = Math.min(100, Math.max(0, deficiencyPercent));
+  const classification = classifyDeficiency(deficiencyPercent);
+  
+  // Interpretation based on age-specific BMI/fat tables
+  let interpretation = '';
+  if (foundValue <= reference.ideal) {
+    interpretation = 'ÓTIMO';
+  } else if (foundValue <= reference.ideal + (reference.max - reference.ideal) * 0.25) {
+    interpretation = 'BOM';
+  } else if (foundValue <= reference.ideal + (reference.max - reference.ideal) * 0.5) {
+    interpretation = 'MODERADO';
+  } else {
+    interpretation = 'ALTO';
+  }
+
+  return {
+    id: 'obesity',
+    name: 'Obesidade — % de Gordura',
+    nameEn: 'Obesity — Body Fat %',
+    method: 'Protocolo de Perimetria de Dotson & Davis (1991) e Penroe, Nelson e Fischer (1983)',
+    reference: 'Tabela de Pollock & Wilmore (1993)',
+    idealValue: reference.ideal,
+    maxValue: reference.max,
+    foundValue,
+    unit: '%',
+    deficiencyPercent: Math.round(deficiencyPercent * 10) / 10,
+    qualification: classification.qualification,
+    qualificationEn: classification.qualificationEn,
+    cifCode: 'b530',
+    cifLevel: classification.level,
+    needsReferral: classification.level >= 2,
+    referralType: classification.level >= 2 ? ['NUTRIÇÃO'] : undefined,
+    targetValue: reference.ideal,
+    improvement: foundValue > reference.ideal ? Math.round((foundValue - reference.ideal) * 10) / 10 : 0,
+    interpretation: `Composição corporal: ${interpretation} (${foundValue.toFixed(1)}%)`,
+  };
+}
+
+// ============================================================
+// 3. CARDIOMETABOLIC RISK (RISCO CARDIOMETABÓLICO)
+// Waist-to-Height Ratio (WHtR) / Índice Vitruviano
+// Ashwell, M (2010) e Lucas, RWC (2017)
+// ============================================================
+
+function calculateCardiometabolicRisk(data: PatientData): DiagnosticResult {
+  const heightCm = data.height * 100;
+  const foundWHtR = (data.waistCirc / heightCm) * 100; // WHtR as percentage
+  
+  // Ideal WHtR based on Vitruvian Index (Lucas, 2017)
+  const idealWHtR = 40.96 - 0.005 * data.age;
+  const maxWHtR = 50; // Ashwell threshold
+  
+  const idealWaist = (idealWHtR / 100) * heightCm;
+  
+  let deficiencyPercent: number;
+  if (foundWHtR <= idealWHtR) {
+    deficiencyPercent = 0;
+  } else if (foundWHtR >= maxWHtR) {
+    deficiencyPercent = 100;
+  } else {
+    deficiencyPercent = ((foundWHtR - idealWHtR) / (maxWHtR - idealWHtR)) * 100;
+  }
+  
+  deficiencyPercent = Math.min(100, Math.max(0, deficiencyPercent));
+  const classification = classifyDeficiency(deficiencyPercent);
+  
+  const waistDifference = data.waistCirc - idealWaist;
+  
+  return {
+    id: 'cardiac',
+    name: 'Risco Cardiometabólico',
+    nameEn: 'Cardiometabolic Risk',
+    method: 'Relação cintura-estatura / Índice Vitruviano',
+    reference: 'Ashwell, M (2010) e Lucas, RWC (2017)',
+    idealValue: Math.round(idealWHtR * 10) / 10,
+    maxValue: maxWHtR,
+    foundValue: Math.round(foundWHtR * 10) / 10,
+    unit: '%',
+    deficiencyPercent: Math.round(deficiencyPercent * 10) / 10,
+    qualification: classification.qualification,
+    qualificationEn: classification.qualificationEn,
+    cifCode: 'b5408',
+    cifLevel: classification.level,
+    needsReferral: classification.level >= 2,
+    referralType: classification.level >= 2 ? ['CARDIOLOGIA', 'ENDOCRINOLOGIA'] : undefined,
+    targetValue: Math.round(idealWaist * 10) / 10,
+    improvement: waistDifference > 0 ? Math.round(waistDifference * 10) / 10 : 0,
+    interpretation: `Cintura ideal: ${idealWaist.toFixed(1)} cm | Encontrada: ${data.waistCirc} cm`,
+  };
+}
+
+// ============================================================
+// 4. MUSCULARITY (MUSCULARIDADE)
+// Lee RC, et al (2001) for Skeletal Muscle Mass
+// Janssen I, et al (2004) for IMM cutoffs
+// ============================================================
+
+function getMusculatureCutoffs(gender: 'M' | 'F'): { idealIMM: number; minIMM: number } {
+  // Janssen I, Baumgartner RN, Ross R, Rosenberg IH, Roubenoff R (2004)
+  if (gender === 'F') {
+    return { idealIMM: 6.75, minIMM: 5.76 };
+  } else {
+    return { idealIMM: 10.76, minIMM: 8.51 };
+  }
+}
+
+function calculateMuscleMass(data: PatientData): number {
+  // Lee RC et al (2001) formula for skeletal muscle mass estimation
+  // SM = (0.244 × MCT) + (7.80 × height_m) + (6.6 × sex) - (0.098 × age) + (ethnicity_code - 3.3)
+  const sexCode = data.gender === 'M' ? 1 : 0;
+  
+  // Ethnicity codes for Lee formula: 0=white, -1.2=Asian, 1.4=Black
+  let ethnicityCode = 0;
+  if (data.ethnicity === 1) ethnicityCode = -1.2; // Asiático
+  if (data.ethnicity === 2) ethnicityCode = 1.4; // Negro
+  
+  const sm = (0.244 * data.weight) + (7.80 * data.height) + (6.6 * sexCode) - (0.098 * data.age) + (ethnicityCode - 3.3);
+  return Math.max(0, sm);
+}
+
+function calculateMuscularity(data: PatientData): DiagnosticResult {
+  const cutoffs = getMusculatureCutoffs(data.gender);
+  const muscleMass = calculateMuscleMass(data);
+  const heightSq = data.height * data.height;
+  const foundIMM = muscleMass / heightSq;
+  const foundMM = Math.round(muscleMass * 100) / 100;
+  
+  const idealMM = Math.round(cutoffs.idealIMM * heightSq * 100) / 100;
+  const minMM = Math.round(cutoffs.minIMM * heightSq * 100) / 100;
+  
+  let deficiencyPercent: number;
+  if (foundIMM >= cutoffs.idealIMM) {
+    deficiencyPercent = 0;
+  } else if (foundIMM <= cutoffs.minIMM) {
+    deficiencyPercent = 100;
+  } else {
+    deficiencyPercent = ((cutoffs.idealIMM - foundIMM) / (cutoffs.idealIMM - cutoffs.minIMM)) * 100;
+  }
+  
+  deficiencyPercent = Math.min(100, Math.max(0, deficiencyPercent));
+  const classification = classifyDeficiency(deficiencyPercent);
+  
+  return {
+    id: 'muscle',
+    name: 'Muscularidade — IMM',
+    nameEn: 'Muscularity — SMI',
+    method: 'Protocolo de Lee RC, et al (2001)',
+    reference: 'Janssen I, et al (2004)',
+    idealValue: idealMM,
+    minValue: minMM,
+    foundValue: foundMM,
+    unit: 'kg',
+    deficiencyPercent: Math.round(deficiencyPercent * 10) / 10,
+    qualification: classification.qualification,
+    qualificationEn: classification.qualificationEn,
+    cifCode: 's7702',
+    cifLevel: classification.level,
+    needsReferral: classification.level >= 2,
+    referralType: classification.level >= 2 ? ['FISIOTERAPIA/EDUCAÇÃO FÍSICA'] : undefined,
+    targetValue: idealMM,
+    improvement: foundMM < idealMM ? Math.round((idealMM - foundMM) * 100) / 100 : 0,
+    interpretation: `IMM: ${foundIMM.toFixed(2)} kg/m² (ideal: ${cutoffs.idealIMM} | mín: ${cutoffs.minIMM})`,
+  };
+}
+
+// ============================================================
+// 5. MOBILITY (MOBILIDADE ARTICULAR)
+// ============================================================
+
+function calculateMobility(data: PatientData): DiagnosticResult {
+  const maxDeficit = data.kneeMalleolus;
+  const deficit = data.sitAndReach;
+  
   let deficiencyPercent: number;
   if (deficit <= 0) {
-    deficiencyPercent = 0; // No deficit = 0% deficiency
+    deficiencyPercent = 0;
   } else if (deficit >= maxDeficit) {
-    deficiencyPercent = 100; // Full deficit = 100% deficiency
+    deficiencyPercent = 100;
   } else {
     deficiencyPercent = (deficit / maxDeficit) * 100;
   }
@@ -255,16 +468,23 @@ function calculateMobility(data: PatientData): DiagnosticResult {
   };
 }
 
-// Main diagnostic function
+// ============================================================
+// MAIN DIAGNOSTIC FUNCTION
+// ============================================================
+
 export function runDiagnostics(data: PatientData): HealthIndex {
   const diagnostics: DiagnosticResult[] = [
     calculateGripStrength(data),
+    calculateObesity(data),
+    calculateCardiometabolicRisk(data),
+    calculateMuscularity(data),
     calculateMobility(data),
   ];
   
-  // Calculate overall deficiency score (average of the two diagnostics)
+  // IDF = Índice de Deficiência Física (average of all 5 diagnostics)
   const physicalDeficiencyScore = diagnostics.reduce((sum, d) => sum + d.deficiencyPercent, 0) / diagnostics.length;
   
+  // ISF = Índice de Saúde Física
   const physicalHealthIndex = 100 - physicalDeficiencyScore;
   
   // Generate referrals and recommendations
@@ -277,10 +497,27 @@ export function runDiagnostics(data: PatientData): HealthIndex {
     }
     
     if (d.cifLevel >= 2) {
-      if (d.id === 'strength' && d.improvement) {
-        recommendations.push(`Aumentar força de preensão manual para ${d.targetValue} kgf (+${d.improvement.toFixed(1)} kgf)`);
-      } else if (d.id === 'mobility' && d.improvement) {
-        recommendations.push(`Melhorar flexibilidade em ${d.improvement.toFixed(1)} cm`);
+      switch (d.id) {
+        case 'strength':
+          if (d.improvement && d.improvement > 0)
+            recommendations.push(`Aumentar força de preensão manual para ${d.targetValue} kgf (+${d.improvement.toFixed(1)} kgf)`);
+          break;
+        case 'obesity':
+          if (d.improvement && d.improvement > 0)
+            recommendations.push(`Alcançar % de gordura ideal de ${d.targetValue}% (-${d.improvement.toFixed(1)}%)`);
+          break;
+        case 'cardiac':
+          if (d.improvement && d.improvement > 0)
+            recommendations.push(`Diminuir medida da cintura em ${d.improvement.toFixed(1)} cm (meta: ${d.targetValue} cm)`);
+          break;
+        case 'muscle':
+          if (d.improvement && d.improvement > 0)
+            recommendations.push(`Aumentar volume muscular geral em +${d.improvement.toFixed(2)} kg`);
+          break;
+        case 'mobility':
+          if (d.improvement && d.improvement > 0)
+            recommendations.push(`Sanear déficit de mobilidade em ${d.improvement.toFixed(1)} cm`);
+          break;
       }
     }
   });
@@ -320,10 +557,18 @@ export function validatePatientData(data: Partial<PatientData>): string[] {
   if (!data.examType) errors.push('Tipo de exame é obrigatório');
   if (!data.cpf?.trim()) errors.push('CPF é obrigatório');
   if (!data.gender) errors.push('Sexo é obrigatório');
+  if (!data.age || data.age < 1) errors.push('Idade é obrigatória');
   if (!data.height || data.height < 1.00 || data.height > 2.50) errors.push('Estatura deve estar entre 1.00 e 2.50 metros');
   if (!data.weight || data.weight < 30 || data.weight > 300) errors.push('Peso deve estar entre 30 e 300 kg');
   
-  // Validate 3 measurements for each side
+  // Circumference validations (required for obesity, cardiac, muscle diagnostics)
+  if (!data.cervicalCirc || data.cervicalCirc <= 0) errors.push('Circunferência cervical é obrigatória');
+  if (!data.abdominalCirc || data.abdominalCirc <= 0) errors.push('Circunferência abdominal é obrigatória');
+  if (!data.waistCirc || data.waistCirc <= 0) errors.push('Circunferência da cintura é obrigatória');
+  if (!data.hipCirc || data.hipCirc <= 0) errors.push('Circunferência do quadril é obrigatória');
+  if (!data.wristCirc || data.wristCirc <= 0) errors.push('Circunferência do punho é obrigatória');
+  
+  // Grip strength validations
   if (data.gripStrengthRight1 === undefined || data.gripStrengthRight1 < 0) errors.push('1ª medição da dinamometria direita deve ser positiva');
   if (data.gripStrengthRight2 === undefined || data.gripStrengthRight2 < 0) errors.push('2ª medição da dinamometria direita deve ser positiva');
   if (data.gripStrengthRight3 === undefined || data.gripStrengthRight3 < 0) errors.push('3ª medição da dinamometria direita deve ser positiva');

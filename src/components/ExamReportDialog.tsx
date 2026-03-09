@@ -35,10 +35,11 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
   if (!exam) return null;
 
   const strength = exam.healthIndex.diagnostics.find(d => d.id === 'strength');
+  const obesity = exam.healthIndex.diagnostics.find(d => d.id === 'obesity');
+  const cardiac = exam.healthIndex.diagnostics.find(d => d.id === 'cardiac');
+  const muscle = exam.healthIndex.diagnostics.find(d => d.id === 'muscle');
   const mobility = exam.healthIndex.diagnostics.find(d => d.id === 'mobility');
   const bmi = calculateBMI(exam.patientData.weight, exam.patientData.height);
-
-
 
   const handleExportPDF = async () => {
     if (!reportRef.current) return;
@@ -81,11 +82,11 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
 
   const getQualificationLabel = (qualification: string) => {
     switch (qualification) {
-      case 'Nenhuma deficiência': return 'Nenhuma deficiência (0-4%)';
-      case 'Deficiência leve': return 'Deficiência leve (5-24%)';
-      case 'Deficiência moderada': return 'Deficiência moderada (25-49%)';
-      case 'Deficiência grave': return 'Deficiência grave (50-95%)';
-      case 'Deficiência completa': return 'Deficiência completa (96-100%)';
+      case 'NENHUMA': return 'Nenhuma deficiência (0-4%)';
+      case 'LEVE': return 'Deficiência leve (5-24%)';
+      case 'MODERADA': return 'Deficiência moderada (25-49%)';
+      case 'GRAVE': return 'Deficiência grave (50-95%)';
+      case 'COMPLETA': return 'Deficiência completa (96-100%)';
       default: return qualification;
     }
   };
@@ -99,6 +100,39 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
   };
 
   const overallQualification = getOverallQualification(exam.healthIndex.physicalDeficiencyScore);
+
+  // Helper to render a diagnostic block
+  function DiagBlock({ title, diag, children }: { title: string; diag: typeof strength; children?: React.ReactNode }) {
+    if (!diag) return null;
+    return (
+      <div className="border border-border print:border-black rounded-md print:rounded-none overflow-hidden">
+        <div className="bg-muted/40 print:bg-transparent px-4 py-2 border-b border-border print:border-black">
+          <h3 className="text-sm font-bold text-foreground">{title}</h3>
+        </div>
+        <div className="px-4 py-3 space-y-2 text-sm">
+          {children}
+          <div className="border-t border-border print:border-black pt-2 mt-2">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Deficiência:</span>
+              <span className="font-bold font-mono">{diag.deficiencyPercent.toFixed(1)}%</span>
+            </div>
+            <div className="flex justify-between mt-1">
+              <span className="text-muted-foreground">Qualificação CIF:</span>
+              <span className="font-bold text-xs">
+                {getQualificationLabel(diag.qualification)}
+              </span>
+            </div>
+            <div className="flex justify-between mt-1">
+              <span className="text-muted-foreground text-xs">Código CIF:</span>
+              <span className="font-mono text-xs">{diag.cifCode}.{diag.cifLevel}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  let sectionNum = 3; // starts after identification section
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -117,7 +151,7 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
 
         {/* ===== DOCUMENT CONTENT ===== */}
         <div ref={reportRef} id="exam-report" className="bg-white text-black relative">
-          {/* Watermark - rendered visible for PDF capture */}
+          {/* Watermark */}
           <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden>
             <div className="absolute inset-0 flex items-center justify-center opacity-[0.04] rotate-[-30deg]">
               <span className="text-[100px] font-black tracking-widest whitespace-nowrap" style={{ color: '#000' }}>
@@ -134,7 +168,7 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
                 <img src={logoSw} alt="SW Group" className="h-12 w-auto print:h-14" />
                 <div>
                   <h1 className="text-lg font-bold text-foreground tracking-tight">LAUDO DE AVALIAÇÃO FÍSICA FUNCIONAL</h1>
-                  <p className="text-xs text-muted-foreground">Diagnóstico Funcional baseado na CIF/OMS</p>
+                  <p className="text-xs text-muted-foreground">Diagnóstico Funcional baseado na CIF/OMS — 5 Vulnerabilidades</p>
                 </div>
               </div>
               <div className="text-right text-xs text-muted-foreground print:text-black">
@@ -199,91 +233,136 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
               </div>
             </div>
 
-            {/* ── RESULTADOS DA AVALIAÇÃO ── */}
+            {/* ── RESULTADOS DA AVALIAÇÃO - 5 DIAGNÓSTICOS ── */}
             <div className="px-6 py-4 border-b border-border print:border-black">
-              <h2 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">2. Resultados da Avaliação</h2>
+              <h2 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">2. Resultados da Avaliação — 5 Vulnerabilidades</h2>
               
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-2 gap-4 mb-4">
                 {/* Força */}
-                <div className="border border-border print:border-black rounded-md print:rounded-none overflow-hidden">
-                  <div className="bg-muted/40 print:bg-transparent px-4 py-2 border-b border-border print:border-black">
-                    <h3 className="text-sm font-bold text-foreground">Força Muscular — Dinamometria</h3>
-                  </div>
-                  <div className="px-4 py-3 space-y-2 text-sm">
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <span className="text-xs text-muted-foreground">Mão Direita (kgf)</span>
-                        <p className="font-mono font-semibold">
-                          {exam.patientData.gripStrengthRight1} / {exam.patientData.gripStrengthRight2} / {exam.patientData.gripStrengthRight3}
-                        </p>
-                      </div>
-                      <div>
-                        <span className="text-xs text-muted-foreground">Mão Esquerda (kgf)</span>
-                        <p className="font-mono font-semibold">
-                          {exam.patientData.gripStrengthLeft1} / {exam.patientData.gripStrengthLeft2} / {exam.patientData.gripStrengthLeft3}
-                        </p>
-                      </div>
+                <DiagBlock title="Força Muscular — Dinamometria" diag={strength}>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="text-xs text-muted-foreground">Mão Direita (kgf)</span>
+                      <p className="font-mono font-semibold">
+                        {exam.patientData.gripStrengthRight1} / {exam.patientData.gripStrengthRight2} / {exam.patientData.gripStrengthRight3}
+                      </p>
                     </div>
-                    <div className="border-t border-border print:border-black pt-2 mt-2">
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Deficiência:</span>
-                        <span className="font-bold font-mono">{strength?.deficiencyPercent?.toFixed(1)}%</span>
-                      </div>
-                      <div className="flex justify-between mt-1">
-                        <span className="text-muted-foreground">Qualificação CIF:</span>
-                        <span className="font-bold text-xs">
-                          {getQualificationLabel(strength?.qualification || '')}
-                        </span>
-                      </div>
+                    <div>
+                      <span className="text-xs text-muted-foreground">Mão Esquerda (kgf)</span>
+                      <p className="font-mono font-semibold">
+                        {exam.patientData.gripStrengthLeft1} / {exam.patientData.gripStrengthLeft2} / {exam.patientData.gripStrengthLeft3}
+                      </p>
                     </div>
                   </div>
-                </div>
+                </DiagBlock>
 
+                {/* Obesidade */}
+                <DiagBlock title="Obesidade — % de Gordura Corporal" diag={obesity}>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <span className="text-xs text-muted-foreground">% Gordura</span>
+                      <p className="font-mono font-semibold">{obesity?.foundValue?.toFixed(1)}%</p>
+                    </div>
+                    <div>
+                      <span className="text-xs text-muted-foreground">Ideal</span>
+                      <p className="font-mono font-semibold">{obesity?.idealValue}%</p>
+                    </div>
+                    <div>
+                      <span className="text-xs text-muted-foreground">Máximo</span>
+                      <p className="font-mono font-semibold">{obesity?.maxValue}%</p>
+                    </div>
+                  </div>
+                </DiagBlock>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 mb-4">
+                {/* Risco Cardiometabólico */}
+                <DiagBlock title="Risco Cardiometabólico — WHtR" diag={cardiac}>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <span className="text-xs text-muted-foreground">Índice Encontrado</span>
+                      <p className="font-mono font-semibold">{cardiac?.foundValue}%</p>
+                    </div>
+                    <div>
+                      <span className="text-xs text-muted-foreground">Cintura</span>
+                      <p className="font-mono font-semibold">{exam.patientData.waistCirc} cm</p>
+                    </div>
+                    <div>
+                      <span className="text-xs text-muted-foreground">Cintura Ideal</span>
+                      <p className="font-mono font-semibold">{cardiac?.targetValue} cm</p>
+                    </div>
+                  </div>
+                </DiagBlock>
+
+                {/* Muscularidade */}
+                <DiagBlock title="Muscularidade — Massa Muscular" diag={muscle}>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <span className="text-xs text-muted-foreground">MM Encontrada</span>
+                      <p className="font-mono font-semibold">{muscle?.foundValue} kg</p>
+                    </div>
+                    <div>
+                      <span className="text-xs text-muted-foreground">MM Ideal</span>
+                      <p className="font-mono font-semibold">{muscle?.idealValue} kg</p>
+                    </div>
+                    <div>
+                      <span className="text-xs text-muted-foreground">MM Mínima</span>
+                      <p className="font-mono font-semibold">{muscle?.minValue} kg</p>
+                    </div>
+                  </div>
+                </DiagBlock>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4">
                 {/* Mobilidade */}
-                <div className="border border-border print:border-black rounded-md print:rounded-none overflow-hidden">
-                  <div className="bg-muted/40 print:bg-transparent px-4 py-2 border-b border-border print:border-black">
-                    <h3 className="text-sm font-bold text-foreground">Mobilidade — Flexibilidade</h3>
-                  </div>
-                  <div className="px-4 py-3 space-y-2 text-sm">
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <span className="text-xs text-muted-foreground">Joelho-Maléolo (cm)</span>
-                        <p className="font-mono font-semibold">{exam.patientData.kneeMalleolus}</p>
-                      </div>
-                      <div>
-                        <span className="text-xs text-muted-foreground">MOB AP (cm)</span>
-                        <p className="font-mono font-semibold">{exam.patientData.sitAndReach}</p>
-                      </div>
+                <DiagBlock title="Mobilidade Articular — Flexibilidade" diag={mobility}>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <span className="text-xs text-muted-foreground">Joelho-Maléolo (cm)</span>
+                      <p className="font-mono font-semibold">{exam.patientData.kneeMalleolus}</p>
                     </div>
-                    <div className="border-t border-border print:border-black pt-2 mt-2">
-                      <div className="flex justify-between">
-                        <span className="text-muted-foreground">Deficiência:</span>
-                        <span className="font-bold font-mono">{mobility?.deficiencyPercent?.toFixed(1)}%</span>
-                      </div>
-                      <div className="flex justify-between mt-1">
-                        <span className="text-muted-foreground">Qualificação CIF:</span>
-                        <span className="font-bold text-xs">
-                          {getQualificationLabel(mobility?.qualification || '')}
-                        </span>
-                      </div>
+                    <div>
+                      <span className="text-xs text-muted-foreground">MOB AP / Déficit (cm)</span>
+                      <p className="font-mono font-semibold">{exam.patientData.sitAndReach}</p>
+                    </div>
+                    <div>
+                      <span className="text-xs text-muted-foreground">Ideal</span>
+                      <p className="font-mono font-semibold">0 cm</p>
                     </div>
                   </div>
-                </div>
+                </DiagBlock>
               </div>
             </div>
 
             {/* ── CONCLUSÃO / DIAGNÓSTICO ── */}
             <div className="px-6 py-4 border-b border-border print:border-black">
-              <h2 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">3. Conclusão do Diagnóstico Funcional</h2>
+              <h2 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">{sectionNum++}. Conclusão do Diagnóstico Funcional</h2>
+              
+              {/* Score bars for each diagnostic */}
+              <div className="space-y-2 mb-4">
+                {exam.healthIndex.diagnostics.map(d => (
+                  <div key={d.id} className="flex items-center gap-3 text-sm">
+                    <span className="w-28 text-xs text-muted-foreground truncate">{d.name.split('—')[0].trim()}</span>
+                    <div className="flex-1 bg-muted rounded-full h-3 overflow-hidden">
+                      <div 
+                        className="h-full bg-primary rounded-full transition-all" 
+                        style={{ width: `${Math.max(2, d.deficiencyPercent)}%` }}
+                      />
+                    </div>
+                    <span className="font-mono font-bold text-xs w-14 text-right">{d.deficiencyPercent.toFixed(1)}%</span>
+                  </div>
+                ))}
+              </div>
+
               <div className="grid grid-cols-3 gap-6 text-center">
                 <div className="border border-border print:border-black rounded-md print:rounded-none p-4">
-                  <p className="text-xs text-muted-foreground mb-1">Índice de Saúde Física</p>
+                  <p className="text-xs text-muted-foreground mb-1">Índice de Saúde Física (ISF)</p>
                   <p className="text-3xl font-black font-mono text-primary print:text-black">
                     {exam.healthIndex.physicalHealthIndex}%
                   </p>
                 </div>
                 <div className="border border-border print:border-black rounded-md print:rounded-none p-4">
-                  <p className="text-xs text-muted-foreground mb-1">Score de Deficiência</p>
+                  <p className="text-xs text-muted-foreground mb-1">Índice de Deficiência Física (IDF)</p>
                   <p className="text-3xl font-black font-mono text-destructive print:text-black">
                     {exam.healthIndex.physicalDeficiencyScore}%
                   </p>
@@ -300,7 +379,7 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
             {/* ── MONITORAMENTO CARDIOVASCULAR (conditional) ── */}
             {exam.healthIndex.hrAnalysis && (
               <div className="px-6 py-4 border-b border-border print:border-black">
-                <h2 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">4. Monitoramento Cardiovascular — Dinamometria</h2>
+                <h2 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">{sectionNum++}. Monitoramento Cardiovascular — Dinamometria</h2>
                 <div className="border border-border print:border-black rounded-md print:rounded-none overflow-hidden">
                   <div className="bg-muted/40 print:bg-transparent px-4 py-2 border-b border-border print:border-black">
                     <h3 className="text-sm font-bold text-foreground">Análise de Frequência Cardíaca</h3>
@@ -310,11 +389,11 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
                     <div className="grid grid-cols-3 gap-3">
                       <div>
                         <span className="text-xs text-muted-foreground">FC Repouso</span>
-                        <p className="font-mono font-semibold">{exam.patientData.restingHR || (exam.healthIndex as any)?.patientHR?.restingHR || '—'} bpm</p>
+                        <p className="font-mono font-semibold">{exam.patientData.restingHR || '—'} bpm</p>
                       </div>
                       <div>
                         <span className="text-xs text-muted-foreground">FC Teste</span>
-                        <p className="font-mono font-semibold">{exam.patientData.activityHR || (exam.healthIndex as any)?.patientHR?.activityHR || '—'} bpm</p>
+                        <p className="font-mono font-semibold">{exam.patientData.activityHR || '—'} bpm</p>
                       </div>
                       <div>
                         <span className="text-xs text-muted-foreground">Variação</span>
@@ -350,9 +429,42 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
               </div>
             )}
 
+            {/* ── PARECER / ENCAMINHAMENTOS ── */}
+            {(exam.healthIndex.referrals.length > 0 || exam.healthIndex.recommendations.length > 0) && (
+              <div className="px-6 py-4 border-b border-border print:border-black">
+                <h2 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">{sectionNum++}. Parecer e Condutas Terapêuticas</h2>
+                <p className="text-xs text-muted-foreground mb-3">
+                  Em função das deficiências físico-funcionais qualificadas pela CIF/OMS, convém que sejam providenciados encaminhamentos para:
+                </p>
+                {exam.healthIndex.referrals.length > 0 && (
+                  <div className="mb-3 space-y-1">
+                    {exam.healthIndex.referrals.map((ref, i) => (
+                      <div key={i} className="flex items-center gap-2 text-sm">
+                        <span className="text-primary font-bold">✕</span>
+                        <span className="font-medium">{ref}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {exam.healthIndex.recommendations.length > 0 && (
+                  <div className="mt-3">
+                    <p className="text-xs text-muted-foreground mb-2">Em relação a empreender condutas terapêuticas, convém:</p>
+                    <ul className="space-y-1 text-sm">
+                      {exam.healthIndex.recommendations.map((rec, i) => (
+                        <li key={i} className="flex items-start gap-2">
+                          <span className="text-primary mt-0.5">•</span>
+                          <span>{rec}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* ── OBSERVAÇÕES ── */}
             <div className="px-6 py-4 border-b border-border print:border-black">
-              <h2 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">{exam.healthIndex.hrAnalysis ? '5' : '4'}. Observações do Examinador</h2>
+              <h2 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">{sectionNum++}. Observações do Examinador</h2>
               <div className="min-h-[60px] border border-dashed border-border print:border-black rounded-md print:rounded-none p-3 text-sm text-foreground whitespace-pre-wrap">
                 {exam.patientData.observations || 'Sem observações.'}
               </div>
@@ -363,7 +475,8 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
               <p className="text-[10px] text-muted-foreground leading-relaxed">
                 <strong>Referência metodológica:</strong> Classificação de deficiências conforme CIF — Classificação Internacional de Funcionalidade, 
                 Incapacidade e Saúde (OMS, 2001). Escala de gravidade: Nenhuma (0-4%), Leve (5-24%), Moderada (25-49%), Grave (50-95%), Completa (96-100%).
-                O índice de saúde física é um indicador composto de longevidade baseado em marcadores funcionais.
+                O Índice de Saúde Física (ISF) é um indicador composto de 5 vulnerabilidades (Força, Obesidade, Risco Cardiometabólico, Muscularidade, Mobilidade).
+                O Índice de Deficiência Física (IDF) = 100% - ISF.
               </p>
             </div>
 
