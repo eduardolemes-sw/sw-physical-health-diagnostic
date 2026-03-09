@@ -265,6 +265,77 @@ export function PatientForm({ onSubmit }: PatientFormProps) {
         </CardContent>
       </Card>
 
+      {/* Anthropometric Measurements */}
+      <Card className="animate-fade-in delay-200">
+        <CardHeader className="pb-4">
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <Ruler className="h-5 w-5 text-primary" />
+            Perimetrias (cm)
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+          <div className="space-y-2">
+            <Label htmlFor="cervicalCirc">Cervical *</Label>
+            <Input
+              id="cervicalCirc"
+              type="number"
+              step="0.1"
+              min={0}
+              value={formData.cervicalCirc || ''}
+              onChange={(e) => updateField('cervicalCirc', parseFloat(e.target.value) || undefined)}
+              placeholder="Ex: 33"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="abdominalCirc">Abdômen *</Label>
+            <Input
+              id="abdominalCirc"
+              type="number"
+              step="0.1"
+              min={0}
+              value={formData.abdominalCirc || ''}
+              onChange={(e) => updateField('abdominalCirc', parseFloat(e.target.value) || undefined)}
+              placeholder="Ex: 74"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="waistCirc">Cintura *</Label>
+            <Input
+              id="waistCirc"
+              type="number"
+              step="0.1"
+              min={0}
+              value={formData.waistCirc || ''}
+              onChange={(e) => updateField('waistCirc', parseFloat(e.target.value) || undefined)}
+              placeholder="Ex: 67"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="hipCirc">Quadril *</Label>
+            <Input
+              id="hipCirc"
+              type="number"
+              step="0.1"
+              min={0}
+              value={formData.hipCirc || ''}
+              onChange={(e) => updateField('hipCirc', parseFloat(e.target.value) || undefined)}
+              placeholder="Ex: 88"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="wristCirc">Punho *</Label>
+            <Input
+              id="wristCirc"
+              type="number"
+              step="0.1"
+              min={0}
+              value={formData.wristCirc || ''}
+              onChange={(e) => updateField('wristCirc', parseFloat(e.target.value) || undefined)}
+              placeholder="Ex: 14.5"
+            />
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Functional Tests */}
       <Card className="animate-fade-in delay-300">
