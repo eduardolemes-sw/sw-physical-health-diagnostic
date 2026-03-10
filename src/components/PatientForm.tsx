@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -6,10 +6,13 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { PatientData, validatePatientData, ExamType, EXAM_TYPE_LABELS } from '@/lib/diagnosticEngine';
-import { User, Ruler, Activity, ClipboardList, FileText, HeartPulse } from 'lucide-react';
+import { User, Ruler, Activity, ClipboardList, FileText, HeartPulse, Search, History } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { getCurrentExamCounter } from '@/lib/examStorage';
+import { getExamsByCpf } from '@/lib/examDatabase';
+import { StoredExam } from '@/lib/examDatabase';
 import { useToast } from '@/hooks/use-toast';
+import { Badge } from '@/components/ui/badge';
 
 interface PatientFormProps {
   onSubmit: (data: PatientData) => void;
@@ -17,7 +20,6 @@ interface PatientFormProps {
 
 export function PatientForm({ onSubmit }: PatientFormProps) {
   const { toast } = useToast();
-  // Generate next exam number
   const nextExamNumber = getCurrentExamCounter() + 1;
   const year = new Date().getFullYear();
   const autoExamNumber = `${nextExamNumber.toString().padStart(3, '0')}/${year}`;
@@ -58,6 +60,60 @@ export function PatientForm({ onSubmit }: PatientFormProps) {
     sustainedElevation: false,
   });
 
+  const [previousExams, setPreviousExams] = useState<StoredExam[]>([]);
+  const [cpfSearched, setCpfSearched] = useState(false);
+  const [loadingCpf, setLoadingCpf] = useState(false);
+
+  // Auto-search when CPF has enough characters
+  const handleCpfChange = (value: string) => {
+    updateField('cpf', value);
+    setCpfSearched(false);
+    setPreviousExams([]);
+  };
+
+  const handleCpfSearch = async () => {
+    const cpf = formData.cpf?.replace(/\D/g, '') || '';
+    if (cpf.length < 6) {
+      toast({ variant: 'destructive', title: 'CPF inválido', description: 'Informe ao menos 6 dígitos do CPF.' });
+      return;
+    }
+    setLoadingCpf(true);
+    try {
+      const exams = await getExamsByCpf(formData.cpf || '');
+      setPreviousExams(exams);
+      setCpfSearched(true);
+
+      if (exams.length > 0) {
+        const lastExam = exams[exams.length - 1];
+        const pd = lastExam.patientData;
+        // Pre-fill from last exam
+        setFormData(prev => ({
+          ...prev,
+          name: pd.name,
+          sector: pd.sector,
+          position: pd.position,
+          gender: pd.gender,
+          age: pd.age,
+          height: pd.height,
+          weight: pd.weight,
+          ethnicity: pd.ethnicity,
+          examiner: pd.examiner,
+          councilNumber: pd.councilNumber,
+        }));
+        toast({
+          title: `Colaborador encontrado`,
+          description: `${pd.name} — ${exams.length} exame(s) anterior(es). Dados pré-preenchidos, confira e atualize se necessário.`,
+        });
+      } else {
+        toast({ title: 'Novo colaborador', description: 'Nenhum exame anterior encontrado para este CPF.' });
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoadingCpf(false);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -88,98 +144,126 @@ export function PatientForm({ onSubmit }: PatientFormProps) {
             Identificação do Examinado
           </CardTitle>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div className="space-y-2 md:col-span-2">
-            <Label htmlFor="name">Nome Completo *</Label>
-            <Input
-              id="name"
-              value={formData.name}
-              onChange={(e) => updateField('name', e.target.value)}
-              placeholder="Nome do examinado"
-            />
+        <CardContent className="space-y-4">
+          {/* CPF Search Row */}
+          <div className="flex gap-2 items-end">
+            <div className="space-y-2 flex-1">
+              <Label htmlFor="cpf">CPF * <span className="text-xs text-muted-foreground">(buscar colaborador)</span></Label>
+              <Input
+                id="cpf"
+                value={formData.cpf}
+                onChange={(e) => handleCpfChange(e.target.value)}
+                placeholder="000.000.000-00"
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleCpfSearch(); } }}
+              />
+            </div>
+            <Button type="button" variant="outline" onClick={handleCpfSearch} disabled={loadingCpf} className="gap-2">
+              <Search className="h-4 w-4" />
+              {loadingCpf ? 'Buscando...' : 'Buscar'}
+            </Button>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="cpf">CPF *</Label>
-            <Input
-              id="cpf"
-              value={formData.cpf}
-              onChange={(e) => updateField('cpf', e.target.value)}
-              placeholder="000.000.000-00"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="sector">Setor</Label>
-            <Input
-              id="sector"
-              value={formData.sector}
-              onChange={(e) => updateField('sector', e.target.value)}
-              placeholder="Ex: UPP 1"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="position">Cargo</Label>
-            <Input
-              id="position"
-              value={formData.position}
-              onChange={(e) => updateField('position', e.target.value)}
-              placeholder="Ex: Aux. Produção"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="examNumber">Nº do Exame</Label>
-            <Input
-              id="examNumber"
-              value={formData.examNumber}
-              readOnly
-              disabled
-              className="bg-muted"
-            />
-            <p className="text-xs text-muted-foreground">Gerado automaticamente</p>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="examDate">Data do Exame</Label>
-            <Input
-              id="examDate"
-              type="date"
-              value={formData.examDate}
-              onChange={(e) => updateField('examDate', e.target.value)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="examType">Tipo de Exame *</Label>
-            <Select
-              value={formData.examType}
-              onValueChange={(value) => updateField('examType', value as ExamType)}
-            >
-              <SelectTrigger id="examType">
-                <SelectValue placeholder="Selecione o tipo" />
-              </SelectTrigger>
-              <SelectContent>
-                {(Object.keys(EXAM_TYPE_LABELS) as ExamType[]).map((type) => (
-                  <SelectItem key={type} value={type}>
-                    {EXAM_TYPE_LABELS[type]}
-                  </SelectItem>
+
+          {/* Previous exams mini panel */}
+          {cpfSearched && previousExams.length > 0 && (
+            <div className="bg-muted/50 border rounded-lg p-3 space-y-2">
+              <div className="flex items-center gap-2 text-sm font-medium">
+                <History className="h-4 w-4 text-primary" />
+                {previousExams.length} exame(s) anterior(es)
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {previousExams.slice(-5).map(ex => (
+                  <Badge key={ex.id} variant="secondary" className="text-xs">
+                    {new Date(ex.examDate).toLocaleDateString('pt-BR')} — ISF: {ex.healthIndex.physicalHealthIndex}%
+                  </Badge>
                 ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="examiner">Examinador</Label>
-            <Input
-              id="examiner"
-              value={formData.examiner}
-              onChange={(e) => updateField('examiner', e.target.value)}
-              placeholder="Nome do profissional"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="councilNumber">Nº CONSELHO</Label>
-            <Input
-              id="councilNumber"
-              value={formData.councilNumber}
-              onChange={(e) => updateField('councilNumber', e.target.value)}
-              placeholder="CREFITO X XXXXXX"
-            />
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="space-y-2 md:col-span-2">
+              <Label htmlFor="name">Nome Completo *</Label>
+              <Input
+                id="name"
+                value={formData.name}
+                onChange={(e) => updateField('name', e.target.value)}
+                placeholder="Nome do examinado"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="sector">Setor</Label>
+              <Input
+                id="sector"
+                value={formData.sector}
+                onChange={(e) => updateField('sector', e.target.value)}
+                placeholder="Ex: UPP 1"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="position">Cargo</Label>
+              <Input
+                id="position"
+                value={formData.position}
+                onChange={(e) => updateField('position', e.target.value)}
+                placeholder="Ex: Aux. Produção"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="examNumber">Nº do Exame</Label>
+              <Input
+                id="examNumber"
+                value={formData.examNumber}
+                readOnly
+                disabled
+                className="bg-muted"
+              />
+              <p className="text-xs text-muted-foreground">Gerado automaticamente</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="examDate">Data do Exame</Label>
+              <Input
+                id="examDate"
+                type="date"
+                value={formData.examDate}
+                onChange={(e) => updateField('examDate', e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="examType">Tipo de Exame *</Label>
+              <Select
+                value={formData.examType}
+                onValueChange={(value) => updateField('examType', value as ExamType)}
+              >
+                <SelectTrigger id="examType">
+                  <SelectValue placeholder="Selecione o tipo" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(EXAM_TYPE_LABELS) as ExamType[]).map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {EXAM_TYPE_LABELS[type]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="examiner">Examinador</Label>
+              <Input
+                id="examiner"
+                value={formData.examiner}
+                onChange={(e) => updateField('examiner', e.target.value)}
+                placeholder="Nome do profissional"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="councilNumber">Nº CONSELHO</Label>
+              <Input
+                id="councilNumber"
+                value={formData.councilNumber}
+                onChange={(e) => updateField('councilNumber', e.target.value)}
+                placeholder="CREFITO X XXXXXX"
+              />
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -346,101 +430,55 @@ export function PatientForm({ onSubmit }: PatientFormProps) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
-          {/* Grip Strength - 3 measurements each side */}
+          {/* Grip Strength */}
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h4 className="font-medium text-sm">Dinamometria - Força de Preensão Manual (kgf)</h4>
               <p className="text-xs text-muted-foreground">3 medições por lado • Resultado = média dos maiores valores</p>
             </div>
             
-            {/* Right Side - 3 measurements */}
             <div className="space-y-2">
               <Label className="text-primary font-medium">Mão Direita *</Label>
               <div className="grid grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <Label htmlFor="gripStrengthRight1" className="text-xs text-muted-foreground">1ª Medição</Label>
-                  <Input
-                    id="gripStrengthRight1"
-                    type="number"
-                    step="0.1"
-                    min={0}
-                    value={formData.gripStrengthRight1 || ''}
-                    onChange={(e) => updateField('gripStrengthRight1', parseFloat(e.target.value) || undefined)}
-                    placeholder="kgf"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="gripStrengthRight2" className="text-xs text-muted-foreground">2ª Medição</Label>
-                  <Input
-                    id="gripStrengthRight2"
-                    type="number"
-                    step="0.1"
-                    min={0}
-                    value={formData.gripStrengthRight2 || ''}
-                    onChange={(e) => updateField('gripStrengthRight2', parseFloat(e.target.value) || undefined)}
-                    placeholder="kgf"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="gripStrengthRight3" className="text-xs text-muted-foreground">3ª Medição</Label>
-                  <Input
-                    id="gripStrengthRight3"
-                    type="number"
-                    step="0.1"
-                    min={0}
-                    value={formData.gripStrengthRight3 || ''}
-                    onChange={(e) => updateField('gripStrengthRight3', parseFloat(e.target.value) || undefined)}
-                    placeholder="kgf"
-                  />
-                </div>
+                {[1, 2, 3].map(n => (
+                  <div key={`r${n}`} className="space-y-1">
+                    <Label htmlFor={`gripStrengthRight${n}`} className="text-xs text-muted-foreground">{n}ª Medição</Label>
+                    <Input
+                      id={`gripStrengthRight${n}`}
+                      type="number"
+                      step="0.1"
+                      min={0}
+                      value={(formData as any)[`gripStrengthRight${n}`] || ''}
+                      onChange={(e) => updateField(`gripStrengthRight${n}` as any, parseFloat(e.target.value) || undefined)}
+                      placeholder="kgf"
+                    />
+                  </div>
+                ))}
               </div>
             </div>
             
-            {/* Left Side - 3 measurements */}
             <div className="space-y-2">
               <Label className="text-primary font-medium">Mão Esquerda *</Label>
               <div className="grid grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <Label htmlFor="gripStrengthLeft1" className="text-xs text-muted-foreground">1ª Medição</Label>
-                  <Input
-                    id="gripStrengthLeft1"
-                    type="number"
-                    step="0.1"
-                    min={0}
-                    value={formData.gripStrengthLeft1 || ''}
-                    onChange={(e) => updateField('gripStrengthLeft1', parseFloat(e.target.value) || undefined)}
-                    placeholder="kgf"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="gripStrengthLeft2" className="text-xs text-muted-foreground">2ª Medição</Label>
-                  <Input
-                    id="gripStrengthLeft2"
-                    type="number"
-                    step="0.1"
-                    min={0}
-                    value={formData.gripStrengthLeft2 || ''}
-                    onChange={(e) => updateField('gripStrengthLeft2', parseFloat(e.target.value) || undefined)}
-                    placeholder="kgf"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="gripStrengthLeft3" className="text-xs text-muted-foreground">3ª Medição</Label>
-                  <Input
-                    id="gripStrengthLeft3"
-                    type="number"
-                    step="0.1"
-                    min={0}
-                    value={formData.gripStrengthLeft3 || ''}
-                    onChange={(e) => updateField('gripStrengthLeft3', parseFloat(e.target.value) || undefined)}
-                    placeholder="kgf"
-                  />
-                </div>
+                {[1, 2, 3].map(n => (
+                  <div key={`l${n}`} className="space-y-1">
+                    <Label htmlFor={`gripStrengthLeft${n}`} className="text-xs text-muted-foreground">{n}ª Medição</Label>
+                    <Input
+                      id={`gripStrengthLeft${n}`}
+                      type="number"
+                      step="0.1"
+                      min={0}
+                      value={(formData as any)[`gripStrengthLeft${n}`] || ''}
+                      onChange={(e) => updateField(`gripStrengthLeft${n}` as any, parseFloat(e.target.value) || undefined)}
+                      placeholder="kgf"
+                    />
+                  </div>
+                ))}
               </div>
             </div>
           </div>
 
-          {/* Heart Rate Monitoring - integrated in dynamometry */}
+          {/* Heart Rate Monitoring */}
           <div className="border-t pt-4">
             <div className="flex items-center gap-2 mb-3">
               <HeartPulse className="h-4 w-4 text-destructive" />
