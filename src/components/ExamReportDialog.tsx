@@ -485,18 +485,27 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
               
               {/* Score bars for each diagnostic */}
               <div className="space-y-1 mb-3">
-                {exam.healthIndex.diagnostics.map(d => (
-                  <div key={d.id} className="flex items-center gap-2" style={{ fontSize: '10px' }}>
-                    <span className="text-gray-500 truncate" style={{ width: '90px', fontSize: '9px' }}>{d.name.split('—')[0].trim()}</span>
-                    <div className="flex-1 rounded-full h-2 overflow-hidden" style={{ backgroundColor: '#e5e7eb' }}>
-                      <div 
-                        className="h-full rounded-full" 
-                        style={{ width: `${Math.max(2, d.deficiencyPercent)}%`, backgroundColor: '#2563eb' }}
-                      />
+                {exam.healthIndex.diagnostics.map(d => {
+                  const shortNames: Record<string, string> = {
+                    'strength': 'Força Preensão Manual',
+                    'obesity': 'Obesidade',
+                    'cardiac': 'Risco Cardiometabólico',
+                    'muscle': 'Muscularidade',
+                    'mobility': 'Mobilidade Articular',
+                  };
+                  return (
+                    <div key={d.id} className="flex items-center gap-2" style={{ fontSize: '10px' }}>
+                      <span className="text-gray-500" style={{ width: '140px', minWidth: '140px', fontSize: '9px' }}>{shortNames[d.id] || d.name.split('—')[0].trim()}</span>
+                      <div className="flex-1 rounded-full h-2 overflow-hidden" style={{ backgroundColor: '#e5e7eb' }}>
+                        <div 
+                          className="h-full rounded-full" 
+                          style={{ width: `${Math.max(2, d.deficiencyPercent)}%`, backgroundColor: '#2563eb' }}
+                        />
+                      </div>
+                      <span className="font-mono font-bold text-right" style={{ width: '50px', minWidth: '50px', fontSize: '9px' }}>{d.deficiencyPercent.toFixed(1)}%</span>
                     </div>
-                    <span className="font-mono font-bold text-right" style={{ width: '45px', fontSize: '9px' }}>{d.deficiencyPercent.toFixed(1)}%</span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               <div className="grid grid-cols-3 gap-4 text-center">
