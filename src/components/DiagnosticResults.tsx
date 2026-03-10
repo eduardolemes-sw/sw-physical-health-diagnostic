@@ -29,11 +29,11 @@ export function DiagnosticResults({ healthIndex, patientData, storedExam, onBack
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => setShowReport(true)} className="gap-2">
             <Printer className="h-4 w-4" />
-            Imprimir
+            Parecer / PDF
           </Button>
           <Button variant="outline" onClick={() => setShowReport(true)} className="gap-2">
             <FileText className="h-4 w-4" />
-            Exportar PDF
+            Exportar Parecer
           </Button>
         </div>
       </div>
