@@ -71,46 +71,56 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
     if (!reportRef.current) return;
     setIsGenerating(true);
     try {
-      const canvas = await html2canvas(reportRef.current, {
+      // Force a fixed width for consistent rendering
+      const element = reportRef.current;
+      const originalWidth = element.style.width;
+      element.style.width = '794px';
+
+      const canvas = await html2canvas(element, {
         scale: 2,
         useCORS: true,
         logging: false,
         backgroundColor: '#ffffff',
-        width: reportRef.current.scrollWidth,
-        windowWidth: reportRef.current.scrollWidth,
+        width: 794,
+        windowWidth: 794,
       });
+
+      element.style.width = originalWidth;
 
       const pdf = new jsPDF('p', 'mm', 'a4');
       const pdfWidth = 210;
       const pdfHeight = 297;
-      const margin = 8;
+      const margin = 5;
       const contentWidth = pdfWidth - margin * 2;
-      const imgHeight = (canvas.height * contentWidth) / canvas.width;
+      const scaleFactor = contentWidth / canvas.width;
+      const totalPdfHeight = canvas.height * scaleFactor;
       const pageContentHeight = pdfHeight - margin * 2;
 
-      if (imgHeight <= pageContentHeight) {
-        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', margin, margin, contentWidth, imgHeight);
-      } else {
-        // Multi-page: slice the canvas
-        let remainingHeight = canvas.height;
-        let srcY = 0;
-        const sliceHeightPx = (pageContentHeight / contentWidth) * canvas.width;
+      let yOffset = 0;
+      let pageNum = 0;
 
-        while (remainingHeight > 0) {
-          const currentSlice = Math.min(sliceHeightPx, remainingHeight);
-          const sliceCanvas = document.createElement('canvas');
-          sliceCanvas.width = canvas.width;
-          sliceCanvas.height = currentSlice;
-          const ctx = sliceCanvas.getContext('2d');
-          if (ctx) {
-            ctx.drawImage(canvas, 0, srcY, canvas.width, currentSlice, 0, 0, canvas.width, currentSlice);
-            const sliceImgHeight = (currentSlice * contentWidth) / canvas.width;
-            if (srcY > 0) pdf.addPage();
-            pdf.addImage(sliceCanvas.toDataURL('image/png'), 'PNG', margin, margin, contentWidth, sliceImgHeight);
-          }
-          srcY += currentSlice;
-          remainingHeight -= currentSlice;
+      while (yOffset < totalPdfHeight) {
+        if (pageNum > 0) pdf.addPage();
+        
+        // Calculate which portion of the canvas to draw
+        const sourceY = yOffset / scaleFactor;
+        const sourceHeight = Math.min(pageContentHeight / scaleFactor, canvas.height - sourceY);
+        const drawHeight = sourceHeight * scaleFactor;
+
+        // Create a temporary canvas for this slice
+        const sliceCanvas = document.createElement('canvas');
+        sliceCanvas.width = canvas.width;
+        sliceCanvas.height = Math.ceil(sourceHeight);
+        const ctx = sliceCanvas.getContext('2d');
+        if (ctx) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+          ctx.drawImage(canvas, 0, Math.floor(sourceY), canvas.width, Math.ceil(sourceHeight), 0, 0, canvas.width, Math.ceil(sourceHeight));
+          pdf.addImage(sliceCanvas.toDataURL('image/png'), 'PNG', margin, margin, contentWidth, drawHeight);
         }
+
+        yOffset += pageContentHeight;
+        pageNum++;
       }
 
       const fileName = `Parecer_${exam.patientData.examNumber.replace('/', '-')}_${exam.patientData.name.split(' ')[0]}.pdf`;
