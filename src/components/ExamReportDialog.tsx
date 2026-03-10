@@ -27,7 +27,8 @@ interface ExamReportDialogProps {
 
 export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps) {
   const [verificationHash, setVerificationHash] = useState('');
-  const reportRef = useRef<HTMLDivElement>(null);
+  const page1Ref = useRef<HTMLDivElement>(null);
+  const page2Ref = useRef<HTMLDivElement>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [previousExams, setPreviousExams] = useState<StoredExam[]>([]);
 
@@ -67,60 +68,37 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
   const mobility = exam.healthIndex.diagnostics.find(d => d.id === 'mobility');
   const bmi = calculateBMI(exam.patientData.weight, exam.patientData.height);
 
+  const renderPageToCanvas = async (element: HTMLDivElement) => {
+    return html2canvas(element, {
+      scale: 2,
+      useCORS: true,
+      logging: false,
+      backgroundColor: '#ffffff',
+      width: 794,
+      windowWidth: 794,
+    });
+  };
+
   const handleExportPDF = async () => {
-    if (!reportRef.current) return;
+    if (!page1Ref.current) return;
     setIsGenerating(true);
     try {
-      // Force a fixed width for consistent rendering
-      const element = reportRef.current;
-      const originalWidth = element.style.width;
-      element.style.width = '794px';
-
-      const canvas = await html2canvas(element, {
-        scale: 2,
-        useCORS: true,
-        logging: false,
-        backgroundColor: '#ffffff',
-        width: 794,
-        windowWidth: 794,
-      });
-
-      element.style.width = originalWidth;
-
       const pdf = new jsPDF('p', 'mm', 'a4');
       const pdfWidth = 210;
-      const pdfHeight = 297;
       const margin = 5;
       const contentWidth = pdfWidth - margin * 2;
-      const scaleFactor = contentWidth / canvas.width;
-      const totalPdfHeight = canvas.height * scaleFactor;
-      const pageContentHeight = pdfHeight - margin * 2;
 
-      let yOffset = 0;
-      let pageNum = 0;
+      // Render page 1
+      const canvas1 = await renderPageToCanvas(page1Ref.current);
+      const height1 = (canvas1.height * contentWidth) / canvas1.width;
+      pdf.addImage(canvas1.toDataURL('image/png'), 'PNG', margin, margin, contentWidth, height1);
 
-      while (yOffset < totalPdfHeight) {
-        if (pageNum > 0) pdf.addPage();
-        
-        // Calculate which portion of the canvas to draw
-        const sourceY = yOffset / scaleFactor;
-        const sourceHeight = Math.min(pageContentHeight / scaleFactor, canvas.height - sourceY);
-        const drawHeight = sourceHeight * scaleFactor;
-
-        // Create a temporary canvas for this slice
-        const sliceCanvas = document.createElement('canvas');
-        sliceCanvas.width = canvas.width;
-        sliceCanvas.height = Math.ceil(sourceHeight);
-        const ctx = sliceCanvas.getContext('2d');
-        if (ctx) {
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
-          ctx.drawImage(canvas, 0, Math.floor(sourceY), canvas.width, Math.ceil(sourceHeight), 0, 0, canvas.width, Math.ceil(sourceHeight));
-          pdf.addImage(sliceCanvas.toDataURL('image/png'), 'PNG', margin, margin, contentWidth, drawHeight);
-        }
-
-        yOffset += pageContentHeight;
-        pageNum++;
+      // Render page 2 if exists
+      if (page2Ref.current) {
+        pdf.addPage();
+        const canvas2 = await renderPageToCanvas(page2Ref.current);
+        const height2 = (canvas2.height * contentWidth) / canvas2.width;
+        pdf.addImage(canvas2.toDataURL('image/png'), 'PNG', margin, margin, contentWidth, height2);
       }
 
       const fileName = `Parecer_${exam.patientData.examNumber.replace('/', '-')}_${exam.patientData.name.split(' ')[0]}.pdf`;
@@ -304,8 +282,8 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
           )}
         </div>
 
-        {/* ===== DOCUMENT CONTENT ===== */}
-        <div ref={reportRef} id="exam-report" className="bg-white text-black relative" style={{ width: '794px', padding: '20px', fontSize: '12px', lineHeight: '1.4' }}>
+        {/* ===== PAGE 1: Header + ID + 5 Vulnerabilities + Conclusion ===== */}
+        <div ref={page1Ref} id="exam-report-p1" className="bg-white text-black relative" style={{ width: '794px', padding: '20px 20px 10px 20px', fontSize: '12px', lineHeight: '1.4' }}>
           {/* Watermark */}
           <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden>
             <div className="absolute inset-0 flex items-center justify-center opacity-[0.04] rotate-[-30deg]">
@@ -393,7 +371,6 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
               <h2 className="font-bold text-gray-500 uppercase tracking-wider mb-2" style={{ fontSize: '9px' }}>2. Resultados da Avaliação — 5 Vulnerabilidades</h2>
               
               <div className="grid grid-cols-2 gap-3 mb-3">
-                {/* Força */}
                 <DiagBlock title="Força Muscular — Dinamometria" diag={strength}>
                   <div className="grid grid-cols-2 gap-1.5">
                     <div>
@@ -411,7 +388,6 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
                   </div>
                 </DiagBlock>
 
-                {/* Obesidade */}
                 <DiagBlock title="Obesidade — % de Gordura Corporal" diag={obesity}>
                   <div className="grid grid-cols-3 gap-1.5">
                     <div>
@@ -431,7 +407,6 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
               </div>
 
               <div className="grid grid-cols-2 gap-3 mb-3">
-                {/* Risco Cardiometabólico */}
                 <DiagBlock title="Risco Cardiometabólico — WHtR" diag={cardiac}>
                   <div className="grid grid-cols-3 gap-1.5">
                     <div>
@@ -449,7 +424,6 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
                   </div>
                 </DiagBlock>
 
-                {/* Muscularidade */}
                 <DiagBlock title="Muscularidade — Massa Muscular" diag={muscle}>
                   <div className="grid grid-cols-3 gap-1.5">
                     <div>
@@ -469,7 +443,6 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
               </div>
 
               <div className="grid grid-cols-1 gap-3">
-                {/* Mobilidade */}
                 <DiagBlock title="Mobilidade Articular — Flexibilidade" diag={mobility}>
                   <div className="grid grid-cols-3 gap-1.5">
                     <div>
@@ -490,10 +463,9 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
             </div>
 
             {/* ── CONCLUSÃO / DIAGNÓSTICO ── */}
-            <div className="px-4 py-3 border-b border-black" style={{ borderBottomWidth: '1px' }}>
+            <div className="px-4 py-3" style={{}}>
               <h2 className="font-bold text-gray-500 uppercase tracking-wider mb-2" style={{ fontSize: '9px' }}>{sectionNum++}. Conclusão do Diagnóstico Funcional</h2>
               
-              {/* Score bars for each diagnostic */}
               <div className="space-y-1 mb-3">
                 {exam.healthIndex.diagnostics.map(d => {
                   const shortNames: Record<string, string> = {
@@ -540,6 +512,40 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
               </div>
             </div>
 
+          </div>
+          {/* Page number */}
+          <div className="text-center text-gray-400 mt-1" style={{ fontSize: '8px' }}>Página 1 de 2</div>
+        </div>
+
+        {/* Visual page separator */}
+        <div className="print:hidden my-4 border-t-2 border-dashed border-muted-foreground/30 relative">
+          <span className="absolute left-1/2 -translate-x-1/2 -top-3 bg-background px-3 text-xs text-muted-foreground">Página 2</span>
+        </div>
+
+        {/* ===== PAGE 2: History + HR + Referrals + Observations + Methods + Signatures ===== */}
+        <div ref={page2Ref} id="exam-report-p2" className="bg-white text-black relative" style={{ width: '794px', padding: '20px 20px 10px 20px', fontSize: '12px', lineHeight: '1.4' }}>
+          {/* Watermark */}
+          <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden>
+            <div className="absolute inset-0 flex items-center justify-center opacity-[0.04] rotate-[-30deg]">
+              <span className="text-[80px] font-black tracking-widest whitespace-nowrap" style={{ color: '#000' }}>
+                SAÚDE WORK
+              </span>
+            </div>
+          </div>
+
+          <div className="relative z-10 space-y-0 border border-black overflow-hidden" style={{ borderWidth: '1px' }}>
+
+            {/* Mini header for page 2 */}
+            <div className="flex items-center justify-between border-b border-black px-4 py-2" style={{ borderBottomWidth: '1px', backgroundColor: '#f8f8f8' }}>
+              <div className="flex items-center gap-2">
+                <img src={logoSw} alt="SW Group" className="h-6 w-auto" />
+                <span className="font-bold" style={{ fontSize: '10px' }}>PARECER DE AVALIAÇÃO FÍSICA FUNCIONAL</span>
+              </div>
+              <div className="text-right text-gray-500" style={{ fontSize: '9px' }}>
+                <span className="font-semibold text-black">Nº {exam.patientData.examNumber}</span> — {exam.patientData.name}
+              </div>
+            </div>
+
             {/* ── HISTÓRICO / RESULTADOS ANTERIORES ── */}
             {previousExams.length > 0 && (
               <div className="px-4 py-3 border-b border-black" style={{ borderBottomWidth: '1px' }}>
@@ -582,7 +588,6 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
                         </tr>
                       );
                     })}
-                    {/* Current exam row highlighted */}
                     <tr style={{ borderBottom: '1px solid black', backgroundColor: '#f0f9ff' }}>
                       <td className="py-1 pr-2 font-bold">{new Date(exam.examDate).toLocaleDateString('pt-BR')} (atual)</td>
                       <td className="py-1 pr-2 font-bold">{EXAM_TYPE_LABELS[exam.patientData.examType as ExamType]}</td>
@@ -707,7 +712,7 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
               </div>
             </div>
 
-            {/* ── MÉTODOS UTILIZADOS (RODAPÉ TÉCNICO) ── */}
+            {/* ── MÉTODOS UTILIZADOS ── */}
             <div className="px-4 py-3 border-b border-black" style={{ borderBottomWidth: '1px', backgroundColor: '#fafafa' }}>
               <h2 className="font-bold text-gray-500 uppercase tracking-wider mb-2" style={{ fontSize: '9px' }}>{sectionNum++}. Métodos Utilizados</h2>
               <table className="w-full" style={{ fontSize: '8px', borderCollapse: 'collapse' }}>
@@ -774,6 +779,8 @@ export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps)
             </div>
 
           </div>
+          {/* Page number */}
+          <div className="text-center text-gray-400 mt-1" style={{ fontSize: '8px' }}>Página 2 de 2</div>
         </div>
       </DialogContent>
     </Dialog>
