@@ -27,7 +27,8 @@ interface ExamReportDialogProps {
 
 export function ExamReportDialog({ exam, open, onClose }: ExamReportDialogProps) {
   const [verificationHash, setVerificationHash] = useState('');
-  const reportRef = useRef<HTMLDivElement>(null);
+  const page1Ref = useRef<HTMLDivElement>(null);
+  const page2Ref = useRef<HTMLDivElement>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [previousExams, setPreviousExams] = useState<StoredExam[]>([]);
 
