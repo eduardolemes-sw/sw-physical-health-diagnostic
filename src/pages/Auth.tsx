@@ -20,6 +20,7 @@ export default function Auth() {
   const [fullName, setFullName] = useState('');
   const [councilNumber, setCouncilNumber] = useState('');
   const [loading, setLoading] = useState(false);
+  const [recoveryLoading, setRecoveryLoading] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -89,6 +90,39 @@ export default function Auth() {
     }
 
     setLoading(false);
+  };
+
+  const handlePasswordRecovery = async () => {
+    try {
+      emailSchema.parse(email);
+    } catch {
+      toast({
+        title: 'Informe seu e-mail',
+        description: 'Digite o e-mail da sua conta para receber o link de recuperação.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setRecoveryLoading(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    setRecoveryLoading(false);
+
+    if (error) {
+      toast({
+        title: 'Não foi possível enviar a recuperação',
+        description: error.message,
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    toast({
+      title: 'Link de recuperação enviado',
+      description: 'Verifique sua caixa de entrada e também a pasta de spam.',
+    });
   };
 
   const handleSignUp = async (e: React.FormEvent) => {
@@ -199,6 +233,22 @@ export default function Auth() {
                         </>
                       ) : (
                         'Entrar'
+                      )}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="link"
+                      className="w-full"
+                      disabled={recoveryLoading}
+                      onClick={handlePasswordRecovery}
+                    >
+                      {recoveryLoading ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Enviando...
+                        </>
+                      ) : (
+                        'Esqueci minha senha'
                       )}
                     </Button>
                   </form>
